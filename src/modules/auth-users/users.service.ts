@@ -107,14 +107,15 @@ export async function updateUserRoleByAdmin(
   newRole: UserRole,
   ipAddress?: string
 ) {
-  if (actor.id === targetUserId && newRole !== "admin") {
-    throw new BadRequestError("Admins cannot demote their own active admin account");
-  }
-
   const { users } = getCollections();
   const existing = await users.findOne(userLookupFilter(targetUserId));
   if (!existing) {
     throw new NotFoundError("Target user not found");
+  }
+
+  const resolvedTargetId = existing.id ?? existing._id.toString();
+  if (actor.id === resolvedTargetId && newRole !== "admin") {
+    throw new BadRequestError("Admins cannot demote their own active admin account");
   }
 
   const previousRole = existing.role ?? "customer";
@@ -157,14 +158,15 @@ export async function updateUserStatusByAdmin(
   newStatus: UserStatus,
   ipAddress?: string
 ) {
-  if (actor.id === targetUserId && newStatus === "suspended") {
-    throw new BadRequestError("Admins cannot suspend their own account");
-  }
-
   const { users } = getCollections();
   const existing = await users.findOne(userLookupFilter(targetUserId));
   if (!existing) {
     throw new NotFoundError("Target user not found");
+  }
+
+  const resolvedTargetId = existing.id ?? existing._id.toString();
+  if (actor.id === resolvedTargetId && newStatus === "suspended") {
+    throw new BadRequestError("Admins cannot suspend their own account");
   }
 
   const previousStatus = existing.status ?? "active";

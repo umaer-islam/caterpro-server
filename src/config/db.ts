@@ -37,6 +37,10 @@ export function getDb(): Db {
   return database;
 }
 
+export function isDbInitialized(): boolean {
+  return database !== null;
+}
+
 export function setDbForTesting(db: Db | null): void {
   database = db;
 }

@@ -38,6 +38,6 @@ export function generateBookingCode(): string {
 }
 
 export function generateTranId(bookingCode: string): string {
-  const randPart = randomBytes(4).toString("hex").toUpperCase();
+  const randPart = randomBytes(8).toString("hex").toUpperCase();
   return `TXN-${bookingCode}-${Date.now()}-${randPart}`;
 }

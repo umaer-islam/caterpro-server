@@ -229,23 +229,41 @@ export async function verifyAndFinalizeSuccess(tranId: string, valId: string) {
     throw new ConflictError("Booking must be Completed before payment verification");
   }
 
+  if (!valId || !valId.trim()) {
+    throw new BadRequestError("Missing SSLCommerz validation ID");
+  }
+
   const validation = await gatewayClient.validateOrder(valId);
   const validStatus =
     validation.status === "VALID" || validation.status === "VALIDATED";
+  const validatedAmount = Number(validation.currency_amount ?? validation.amount);
   const amountMatches =
-    Math.abs(Number(validation.amount) - payment.amount) < 0.01;
-  const tranMatches = !validation.tran_id || validation.tran_id === payment.tranId;
+    Number.isFinite(validatedAmount) &&
+    Math.abs(validatedAmount - payment.amount) < 0.01;
+  const tranMatches =
+    typeof validation.tran_id === "string" &&
+    validation.tran_id === payment.tranId;
+  const gatewayCurrency =
+    (typeof validation.currency_type === "string" && validation.currency_type) ||
+    (typeof validation.currency === "string" && validation.currency) ||
+    "";
+  const currencyMatches = gatewayCurrency.toUpperCase() === payment.currency;
 
-  if (!validStatus || !amountMatches || !tranMatches) {
+  if (!validStatus || !amountMatches || !tranMatches || !currencyMatches) {
+    const failedAt = new Date();
     await payments.updateOne(
-      { _id: payment._id },
+      { _id: payment._id, status: { $ne: "paid" } },
       {
         $set: {
           status: "failed",
           gatewayResponse: validation,
-          updatedAt: new Date(),
+          updatedAt: failedAt,
         },
       }
+    );
+    await bookings.updateOne(
+      { _id: booking._id!, paymentStatus: { $ne: "paid" } },
+      { $set: { paymentStatus: "failed", updatedAt: failedAt } }
     );
     throw new BadRequestError("SSLCommerz server-side payment validation failed");
   }
@@ -326,13 +344,13 @@ export async function markPaymentOutcome(
 ) {
   const { bookings, payments } = getCollections();
   const payment = await payments.findOne({ tranId });
-  if (!payment || payment.status === "paid") {
+  if (!payment || payment.status !== "initiated") {
     return payment;
   }
 
   const now = new Date();
   await payments.updateOne(
-    { _id: payment._id, status: { $ne: "paid" } },
+    { _id: payment._id, status: "initiated" },
     {
       $set: {
         status: outcome,
@@ -343,7 +361,7 @@ export async function markPaymentOutcome(
   );
 
   await bookings.updateOne(
-    { _id: payment.bookingId, paymentStatus: { $ne: "paid" } },
+    { _id: payment.bookingId, paymentStatus: "pending" },
     { $set: { paymentStatus: outcome, updatedAt: now } }
   );
 

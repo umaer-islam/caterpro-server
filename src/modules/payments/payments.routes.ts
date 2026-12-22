@@ -112,9 +112,15 @@ paymentsRouter.post(
     const status = readField(body, "status").toUpperCase();
     const tranId = readField(body, "tran_id");
     const valId = readField(body, "val_id");
+    const storeId = readField(body, "store_id");
 
     if (!tranId) {
       res.status(400).json({ success: false, message: "Missing tran_id" });
+      return;
+    }
+
+    if (storeId && env.SSLCOMMERZ_STORE_ID && storeId !== env.SSLCOMMERZ_STORE_ID) {
+      res.status(400).json({ success: false, message: "Invalid store_id" });
       return;
     }
 

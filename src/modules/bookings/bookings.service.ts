@@ -95,7 +95,10 @@ export async function createBooking(
   }
 
   const parsedDate = new Date(`${input.eventDate}T00:00:00.000Z`);
-  if (Number.isNaN(parsedDate.getTime())) {
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== input.eventDate
+  ) {
     throw new BadRequestError("Invalid event date");
   }
   const todayUtc = new Date();

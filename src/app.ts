@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 import { corsOptions } from "./config/cors.js";
+import { getDb, isDbInitialized } from "./config/db.js";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
 import { apiLimiter } from "./middlewares/rateLimit.middleware.js";
@@ -33,11 +34,26 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
   app.use("/api", apiLimiter);
 
-  app.get("/api/health", (_req, res) => {
-    res.json({
-      success: true,
+  app.get("/api/health", async (_req, res) => {
+    let dbStatus: "connected" | "not_initialized" | "error" = "not_initialized";
+    if (isDbInitialized()) {
+      try {
+        const db = getDb();
+        if (typeof db.command === "function") {
+          await db.command({ ping: 1 });
+        }
+        dbStatus = "connected";
+      } catch {
+        dbStatus = "error";
+      }
+    }
+
+    const healthy = dbStatus !== "error";
+    res.status(healthy ? 200 : 503).json({
+      success: healthy,
       service: "caterpro-server",
-      status: "ok",
+      status: healthy ? "ok" : "degraded",
+      db: dbStatus,
       timestamp: new Date().toISOString(),
     });
   });

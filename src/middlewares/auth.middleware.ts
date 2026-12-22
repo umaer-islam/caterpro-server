@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ObjectId } from "mongodb";
-import { getCollections } from "../config/db.js";
+import { getCollections, getDb } from "../config/db.js";
 import { env } from "../config/env.js";
 import type { UserRole, UserStatus } from "../types/models.js";
 import { ForbiddenError, UnauthorizedError } from "../utils/errors.js";
@@ -52,6 +52,7 @@ export async function verifyJwtToken(token: string): Promise<JWTPayload> {
     const { payload } = await jwtVerify(token, getJwks(), {
       issuer: env.BETTER_AUTH_ISSUER || undefined,
       audience: env.BETTER_AUTH_AUDIENCE || undefined,
+      algorithms: ["EdDSA", "RS256", "ES256", "PS256"],
     });
     return payload;
   } catch (jwksError) {
@@ -61,7 +62,11 @@ export async function verifyJwtToken(token: string): Promise<JWTPayload> {
       env.JWT_FALLBACK_SECRET.length >= 16
     ) {
       const secret = new TextEncoder().encode(env.JWT_FALLBACK_SECRET);
-      const { payload } = await jwtVerify(token, secret);
+      const { payload } = await jwtVerify(token, secret, {
+        issuer: env.BETTER_AUTH_ISSUER || undefined,
+        audience: env.BETTER_AUTH_AUDIENCE || undefined,
+        algorithms: ["HS256"],
+      });
       return payload;
     }
     throw jwksError;
@@ -72,9 +77,27 @@ async function resolveAuthenticatedUser(token: string): Promise<AuthenticatedUse
   const payload = await verifyJwtToken(token);
   const sub = typeof payload.sub === "string" ? payload.sub : undefined;
   const email = typeof payload.email === "string" ? payload.email : undefined;
+  const sid = typeof payload.sid === "string" ? payload.sid : undefined;
 
   if (!sub && !email) {
     throw new UnauthorizedError("Invalid token subject");
+  }
+
+  if (sid) {
+    const sessionFilters: Record<string, unknown>[] = [{ id: sid }];
+    if (isValidObjectId(sid)) {
+      sessionFilters.push({ _id: new ObjectId(sid) });
+    }
+    const sessionDoc = await getDb()
+      .collection<{ expiresAt?: Date | string }>("session")
+      .findOne({ $or: sessionFilters });
+
+    if (
+      !sessionDoc ||
+      (sessionDoc.expiresAt && new Date(sessionDoc.expiresAt) <= new Date())
+    ) {
+      throw new UnauthorizedError("Session has been revoked or expired");
+    }
   }
 
   const { users } = getCollections();
