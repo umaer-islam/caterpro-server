@@ -1,0 +1,40 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config();
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(5000),
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  MONGODB_URI: z.string().default("mongodb://127.0.0.1:27017/caterpro"),
+  CORS_ORIGINS: z.string().default("http://localhost:3000"),
+
+  BETTER_AUTH_JWKS_URL: z.string().default("http://localhost:3000/api/auth/jwks"),
+  BETTER_AUTH_ISSUER: z.string().default("http://localhost:3000"),
+  BETTER_AUTH_AUDIENCE: z.string().default("http://localhost:3000"),
+  JWT_FALLBACK_SECRET: z.string().default(""),
+
+  SSLCOMMERZ_STORE_ID: z.string().default(""),
+  SSLCOMMERZ_STORE_PASSWD: z.string().default(""),
+  SSLCOMMERZ_IS_SANDBOX: z
+    .string()
+    .default("true")
+    .transform((v) => v.toLowerCase() === "true"),
+  SERVER_BASE_URL: z.string().default("http://localhost:5000"),
+  CLIENT_BASE_URL: z.string().default("http://localhost:3000"),
+
+  GEMINI_API_KEY: z.string().default(""),
+  GEMINI_MODEL: z.string().default("gemini-4-hydrogen"),
+
+  CLOUDINARY_CLOUD_NAME: z.string().default(""),
+  CLOUDINARY_API_KEY: z.string().default(""),
+  CLOUDINARY_API_SECRET: z.string().default(""),
+});
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment configuration:", parsed.error.issues);
+  process.exit(1);
+}
+
+export const env = parsed.data;
