@@ -1,0 +1,185 @@
+import type { ObjectId } from "mongodb";
+
+export type UserRole = "customer" | "manager" | "admin";
+export type UserStatus = "active" | "suspended";
+
+export type MenuCourse = "starter" | "main" | "dessert" | "beverage" | "side";
+export type PackageStatus = "draft" | "published" | "archived";
+
+export type BookingStatus =
+  | "Pending"
+  | "Confirmed"
+  | "Preparation"
+  | "In Progress"
+  | "Completed"
+  | "Rejected"
+  | "Cancelled";
+
+export type PaymentStatus = "unpaid" | "pending" | "paid" | "failed" | "cancelled";
+export type PaymentRecordStatus = "initiated" | "paid" | "failed" | "cancelled";
+
+export interface UserDoc {
+  _id: ObjectId | string;
+  id?: string;
+  name: string;
+  email: string;
+  emailVerified?: boolean;
+  image?: string | null;
+  role?: UserRole;
+  status?: UserStatus;
+  phone?: string;
+  businessName?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface CategoryDoc {
+  _id?: ObjectId;
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl?: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface EmbeddedMenuItem {
+  _id: string;
+  name: string;
+  description: string;
+  course: MenuCourse;
+  dietaryTags: string[];
+  isSignature: boolean;
+}
+
+export interface PackageDoc {
+  _id?: ObjectId;
+  managerId: string;
+  categoryId: ObjectId;
+  title: string;
+  slug: string;
+  description: string;
+  coverImage: string;
+  galleryImages: string[];
+  pricePerPerson: number;
+  minGuests: number;
+  maxGuests: number;
+  eventTypes: string[];
+  dietaryTags: string[];
+  menuItems: EmbeddedMenuItem[];
+  status: PackageStatus;
+  ratingAverage: number;
+  ratingCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PackageSnapshot {
+  packageId: string;
+  title: string;
+  coverImage: string;
+  pricePerPerson: number;
+  categoryId: string;
+  categoryName: string;
+  managerId: string;
+  managerName: string;
+  menuItems: EmbeddedMenuItem[];
+}
+
+export interface BookingStatusHistoryEntry {
+  status: BookingStatus;
+  changedBy: string;
+  changedByRole: UserRole;
+  note?: string;
+  changedAt: Date;
+}
+
+export interface BookingDoc {
+  _id?: ObjectId;
+  bookingCode: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  managerId: string;
+  packageId: ObjectId;
+  packageSnapshot: PackageSnapshot;
+  eventDate: string;
+  eventTime: string;
+  eventType: string;
+  venueAddress: string;
+  guestCount: number;
+  pricePerPerson: number;
+  totalAmount: number;
+  specialNotes?: string;
+  status: BookingStatus;
+  paymentStatus: PaymentStatus;
+  rejectionReason?: string;
+  cancellationReason?: string;
+  statusHistory: BookingStatusHistoryEntry[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PaymentDoc {
+  _id?: ObjectId;
+  bookingId: ObjectId;
+  bookingCode: string;
+  customerId: string;
+  managerId: string;
+  tranId: string;
+  valId?: string;
+  bankTranId?: string;
+  amount: number;
+  currency: string;
+  provider: "sslcommerz";
+  status: PaymentRecordStatus;
+  cardType?: string;
+  gatewayResponse?: Record<string, unknown>;
+  verifiedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ReviewDoc {
+  _id?: ObjectId;
+  bookingId: ObjectId;
+  packageId: ObjectId;
+  customerId: string;
+  customerName: string;
+  managerId: string;
+  rating: number;
+  comment: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NotificationType =
+  | "booking_created"
+  | "booking_status_updated"
+  | "payment_verified"
+  | "review_received"
+  | "role_updated";
+
+export interface NotificationDoc {
+  _id?: ObjectId;
+  recipientId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  link?: string;
+  isRead: boolean;
+  createdAt: Date;
+}
+
+export interface AuditLogDoc {
+  _id?: ObjectId;
+  actorId: string;
+  actorRole: UserRole;
+  action: string;
+  targetType: "user" | "category" | "package" | "booking" | "payment";
+  targetId: string;
+  details?: Record<string, unknown>;
+  ipAddress?: string;
+  createdAt: Date;
+}
