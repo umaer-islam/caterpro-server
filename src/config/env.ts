@@ -37,4 +37,11 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+if (parsed.data.NODE_ENV === "production" && !process.env.MONGODB_URI?.trim()) {
+  console.error(
+    "Missing required environment variable: MONGODB_URI must be set in production."
+  );
+  process.exit(1);
+}
+
 export const env = parsed.data;
