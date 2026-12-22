@@ -1,0 +1,176 @@
+import { Router } from "express";
+import { z } from "zod";
+import { env } from "../../config/env.js";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { paymentInitLimiter } from "../../middlewares/rateLimit.middleware.js";
+import { requireRole } from "../../middlewares/role.middleware.js";
+import { validateBody } from "../../middlewares/validate.middleware.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import {
+  initiatePayment,
+  listAdminPayments,
+  listCustomerPayments,
+  listManagerPayments,
+  markPaymentOutcome,
+  verifyAndFinalizeSuccess,
+} from "./payments.service.js";
+
+const initPaymentSchema = z.object({
+  bookingId: z.string().trim().min(1),
+});
+
+function readField(
+  source: Record<string, unknown>,
+  key: string
+): string {
+  const value = source[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+const paymentsRouter = Router();
+
+paymentsRouter.post(
+  "/init",
+  requireAuth,
+  requireRole("customer", "admin"),
+  paymentInitLimiter,
+  validateBody(initPaymentSchema),
+  asyncHandler(async (req, res) => {
+    const result = await initiatePayment(
+      {
+        id: req.authUser!.id,
+        name: req.authUser!.name,
+        email: req.authUser!.email,
+        phone: req.authUser!.phone,
+      },
+      req.body.bookingId
+    );
+    res.status(201).json({ success: true, data: result });
+  })
+);
+
+paymentsRouter.post(
+  "/success",
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const query = req.query as Record<string, unknown>;
+    const tranId = readField(body, "tran_id") || readField(query, "tran_id");
+    const valId = readField(body, "val_id") || readField(query, "val_id");
+
+    if (!tranId || !valId) {
+      res.redirect(
+        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=error&reason=missing_params`
+      );
+      return;
+    }
+
+    try {
+      await verifyAndFinalizeSuccess(tranId, valId);
+      res.redirect(
+        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=success&tranId=${encodeURIComponent(tranId)}`
+      );
+    } catch {
+      res.redirect(
+        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
+      );
+    }
+  })
+);
+
+paymentsRouter.post(
+  "/fail",
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const tranId = readField(body, "tran_id");
+    if (tranId) {
+      await markPaymentOutcome(tranId, "failed", body);
+    }
+    res.redirect(
+      `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
+    );
+  })
+);
+
+paymentsRouter.post(
+  "/cancel",
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const tranId = readField(body, "tran_id");
+    if (tranId) {
+      await markPaymentOutcome(tranId, "cancelled", body);
+    }
+    res.redirect(
+      `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=cancelled&tranId=${encodeURIComponent(tranId)}`
+    );
+  })
+);
+
+paymentsRouter.post(
+  "/ipn",
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const status = readField(body, "status").toUpperCase();
+    const tranId = readField(body, "tran_id");
+    const valId = readField(body, "val_id");
+
+    if (!tranId) {
+      res.status(400).json({ success: false, message: "Missing tran_id" });
+      return;
+    }
+
+    if ((status === "VALID" || status === "VALIDATED") && valId) {
+      const payment = await verifyAndFinalizeSuccess(tranId, valId);
+      res.json({ success: true, data: { status: payment.status, tranId } });
+      return;
+    }
+
+    if (status === "FAILED") {
+      await markPaymentOutcome(tranId, "failed", body);
+    } else if (status === "CANCELLED") {
+      await markPaymentOutcome(tranId, "cancelled", body);
+    }
+
+    res.json({ success: true, received: true });
+  })
+);
+
+paymentsRouter.get(
+  "/my",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const result = await listCustomerPayments(req.authUser!.id, {
+      page: req.query.page,
+      limit: req.query.limit,
+    });
+    res.json({ success: true, data: result });
+  })
+);
+
+paymentsRouter.get(
+  "/manager",
+  requireAuth,
+  requireRole("manager", "admin"),
+  asyncHandler(async (req, res) => {
+    const result = await listManagerPayments(req.authUser!.id, {
+      page: req.query.page,
+      limit: req.query.limit,
+    });
+    res.json({ success: true, data: result });
+  })
+);
+
+paymentsRouter.get(
+  "/admin",
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    const result = await listAdminPayments({
+      page: req.query.page,
+      limit: req.query.limit,
+      status: typeof req.query.status === "string" ? req.query.status : undefined,
+    });
+    res.json({ success: true, data: result });
+  })
+);
+
+export { paymentsRouter };
