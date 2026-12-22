@@ -1,0 +1,62 @@
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import morgan from "morgan";
+import { corsOptions } from "./config/cors.js";
+import { env } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
+import { apiLimiter } from "./middlewares/rateLimit.middleware.js";
+import { aiRouter } from "./modules/ai/ai.routes.js";
+import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
+import { auditRouter } from "./modules/audit/audit.routes.js";
+import { adminUsersRouter, usersRouter } from "./modules/auth-users/users.routes.js";
+import { bookingsRouter } from "./modules/bookings/bookings.routes.js";
+import { categoriesRouter } from "./modules/categories/categories.routes.js";
+import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
+import { packagesRouter } from "./modules/packages/packages.routes.js";
+import { paymentsRouter } from "./modules/payments/payments.routes.js";
+import { reviewsRouter } from "./modules/reviews/reviews.routes.js";
+import { uploadsRouter } from "./modules/uploads/uploads.routes.js";
+
+export function createApp() {
+  const app = express();
+
+  app.set("trust proxy", 1);
+  app.use(helmet());
+  app.use(cors(corsOptions));
+
+  if (env.NODE_ENV !== "test") {
+    app.use(morgan("dev"));
+  }
+
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+  app.use("/api", apiLimiter);
+
+  app.get("/api/health", (_req, res) => {
+    res.json({
+      success: true,
+      service: "caterpro-server",
+      status: "ok",
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use("/api/users", usersRouter);
+  app.use("/api/admin/users", adminUsersRouter);
+  app.use("/api/admin/audit-logs", auditRouter);
+  app.use("/api/categories", categoriesRouter);
+  app.use("/api/packages", packagesRouter);
+  app.use("/api/bookings", bookingsRouter);
+  app.use("/api/payments", paymentsRouter);
+  app.use("/api/reviews", reviewsRouter);
+  app.use("/api/notifications", notificationsRouter);
+  app.use("/api/analytics", analyticsRouter);
+  app.use("/api/ai", aiRouter);
+  app.use("/api/uploads", uploadsRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
