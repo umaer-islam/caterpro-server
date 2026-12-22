@@ -12,7 +12,12 @@
     "test:watch": "vitest",
     "seed": "tsx src/seed.ts"
   },
-  "keywords": ["caterpro", "catering", "express", "mongodb"],
+  "keywords": [
+    "caterpro",
+    "catering",
+    "express",
+    "mongodb"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
@@ -27,6 +32,7 @@
     "jose": "^6.3.1",
     "mongodb": "^8.0.0",
     "morgan": "^1.12.1",
+    "sslcommerz-lts": "^1.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

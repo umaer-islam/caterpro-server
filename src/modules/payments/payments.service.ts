@@ -1,4 +1,5 @@
 import { MongoServerError } from "mongodb";
+import SSLCommerzPayment from "sslcommerz-lts";
 import { getCollections } from "../../config/db.js";
 import { env } from "../../config/env.js";
 import type { BookingDoc, PaymentDoc } from "../../types/models.js";
@@ -13,10 +14,13 @@ import { generateTranId, toObjectId } from "../../utils/ids.js";
 import { buildPaginationMeta, parsePagination } from "../../utils/pagination.js";
 import { createNotification } from "../notifications/notifications.service.js";
 
-function getSslCommerzBaseUrl(): string {
-  return env.SSLCOMMERZ_IS_SANDBOX
-    ? "https://sandbox.sslcommerz.com"
-    : "https://securepay.sslcommerz.com";
+function createSslCommerzClient(): SSLCommerzPayment {
+  const isLive = !env.SSLCOMMERZ_IS_SANDBOX;
+  return new SSLCommerzPayment(
+    env.SSLCOMMERZ_STORE_ID,
+    env.SSLCOMMERZ_STORE_PASSWD,
+    isLive
+  );
 }
 
 export function assertPaymentEligibility(
@@ -40,7 +44,7 @@ export function assertPaymentEligibility(
 }
 
 export interface SslCommerzGatewayClient {
-  initSession(params: URLSearchParams): Promise<{
+  initSession(params: Record<string, unknown>): Promise<{
     status?: string;
     GatewayPageURL?: string;
     failedreason?: string;
@@ -59,37 +63,25 @@ export interface SslCommerzGatewayClient {
 
 const defaultGatewayClient: SslCommerzGatewayClient = {
   async initSession(params) {
-    const response = await fetch(`${getSslCommerzBaseUrl()}/gwprocess/v4/api.php`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: params.toString(),
-    });
-    if (!response.ok) {
+    const sslcz = createSslCommerzClient();
+    const res = await sslcz.init(params);
+    if (!res || typeof res !== "object") {
       throw new AppError("Failed to reach SSLCommerz payment gateway", 502, "GATEWAY_ERROR");
     }
-    return (await response.json()) as {
-      status?: string;
-      GatewayPageURL?: string;
-      failedreason?: string;
-    };
+    return res;
   },
 
   async validateOrder(valId) {
-    const query = new URLSearchParams({
-      val_id: valId,
-      store_id: env.SSLCOMMERZ_STORE_ID,
-      store_passwd: env.SSLCOMMERZ_STORE_PASSWD,
-      format: "json",
-      v: "1",
-    });
-
-    const response = await fetch(
-      `${getSslCommerzBaseUrl()}/validator/api/validationserverAPI.php?${query.toString()}`
-    );
-    if (!response.ok) {
-      throw new AppError("Failed to verify payment with SSLCommerz", 502, "GATEWAY_VALIDATION_ERROR");
+    const sslcz = createSslCommerzClient();
+    const res = await sslcz.validate({ val_id: encodeURIComponent(valId) });
+    if (!res || typeof res !== "object") {
+      throw new AppError(
+        "Failed to verify payment with SSLCommerz",
+        502,
+        "GATEWAY_VALIDATION_ERROR"
+      );
     }
-    return (await response.json()) as Record<string, unknown>;
+    return res;
   },
 };
 
@@ -153,10 +145,8 @@ export async function initiatePayment(
     { $set: { paymentStatus: "pending", updatedAt: now } }
   );
 
-  const payload = new URLSearchParams({
-    store_id: env.SSLCOMMERZ_STORE_ID,
-    store_passwd: env.SSLCOMMERZ_STORE_PASSWD,
-    total_amount: booking.totalAmount.toFixed(2),
+  const payload: Record<string, unknown> = {
+    total_amount: Number(booking.totalAmount.toFixed(2)),
     currency: "BDT",
     tran_id: tranId,
     success_url: `${env.SERVER_BASE_URL}/api/payments/success`,
@@ -164,6 +154,7 @@ export async function initiatePayment(
     cancel_url: `${env.SERVER_BASE_URL}/api/payments/cancel`,
     ipn_url: `${env.SERVER_BASE_URL}/api/payments/ipn`,
     shipping_method: "NO",
+    num_of_item: 1,
     product_name: booking.packageSnapshot.title,
     product_category: booking.packageSnapshot.categoryName,
     product_profile: "non-physical-goods",
@@ -171,11 +162,12 @@ export async function initiatePayment(
     cus_email: customer.email,
     cus_add1: booking.venueAddress,
     cus_city: "Dhaka",
+    cus_postcode: "1000",
     cus_country: "Bangladesh",
     cus_phone: customer.phone || "01700000000",
     value_a: booking._id!.toString(),
     value_b: customer.id,
-  });
+  };
 
   const gatewayRes = await gatewayClient.initSession(payload);
   if (gatewayRes.status !== "SUCCESS" || !gatewayRes.GatewayPageURL) {
