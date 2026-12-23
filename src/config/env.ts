@@ -24,7 +24,7 @@ const envSchema = z.object({
   CLIENT_BASE_URL: z.string().default("http://localhost:3000"),
 
   GEMINI_API_KEY: z.string().default(""),
-  GEMINI_MODEL: z.string().default("gemini-4-hydrogen"),
+  GEMINI_MODEL: z.string().default("gemini-helium"),
 
   CLOUDINARY_CLOUD_NAME: z.string().default(""),
   CLOUDINARY_API_KEY: z.string().default(""),
