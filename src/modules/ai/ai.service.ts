@@ -207,6 +207,84 @@ async function fetchGroundedPackages(
   return { packages: summaries, exactMatch };
 }
 
+function mapAiError(err: unknown): AppError {
+  if (err instanceof AppError) return err;
+
+  const status =
+    typeof err === "object" && err !== null
+      ? Number(
+          (err as { status?: unknown; statusCode?: unknown }).status ??
+            (err as { statusCode?: unknown }).statusCode ??
+            NaN
+        )
+      : NaN;
+
+  const rawMessage = err instanceof Error ? err.message : String(err ?? "");
+  const lower = rawMessage.toLowerCase();
+
+  if (env.NODE_ENV !== "test") {
+    console.error("[CaterPro AI Error]", {
+      model: env.GEMINI_MODEL || "(empty)",
+      status: Number.isFinite(status) ? status : undefined,
+      message: rawMessage.slice(0, 400),
+    });
+  }
+
+  if (
+    status === 429 ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("rate limit") ||
+    lower.includes("quota")
+  ) {
+    return new AppError(
+      "CaterPro Assistant is temporarily busy due to AI quota or rate limits. Please try again shortly.",
+      503,
+      "AI_RATE_LIMITED"
+    );
+  }
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    lower.includes("api_key_invalid") ||
+    lower.includes("api key not valid") ||
+    lower.includes("permission_denied") ||
+    lower.includes("unauthenticated")
+  ) {
+    return new AppError(
+      "CaterPro Assistant authentication failed. Please verify GEMINI_API_KEY on the server.",
+      502,
+      "AI_AUTH_ERROR"
+    );
+  }
+
+  if (
+    status === 404 ||
+    lower.includes("model not found") ||
+    lower.includes("not_found")
+  ) {
+    return new AppError(
+      `Configured Gemini model "${env.GEMINI_MODEL}" is unavailable. Set GEMINI_MODEL to a supported free-tier model (e.g. gemini-helium) and redeploy.`,
+      502,
+      "AI_MODEL_ERROR"
+    );
+  }
+
+  if (status === 400 || lower.includes("invalid_argument")) {
+    return new AppError(
+      "CaterPro Assistant could not process the model configuration. Verify GEMINI_MODEL and GEMINI_API_KEY on the server.",
+      502,
+      "AI_BAD_REQUEST"
+    );
+  }
+
+  return new AppError(
+    "CaterPro Assistant is temporarily unavailable. Please try again in a moment.",
+    502,
+    "AI_UPSTREAM_ERROR"
+  );
+}
+
 export async function recommendCateringPackages(input: RecommendPackagesInput) {
   const { packages: groundedCatalog, exactMatch } = await fetchGroundedPackages(input);
 
@@ -287,7 +365,12 @@ export async function recommendCateringPackages(input: RecommendPackagesInput) {
   });
 
   const runner = customAiRunner ?? defaultAiRunner;
-  const aiResult = await runner.generateRecommendation({ systemInstruction, prompt });
+  let aiResult: Awaited<ReturnType<AiCompletionRunner["generateRecommendation"]>>;
+  try {
+    aiResult = await runner.generateRecommendation({ systemInstruction, prompt });
+  } catch (err) {
+    throw mapAiError(err);
+  }
 
   const verifiedPackages = aiResult.recommendedIds
     .map((id) => catalogById.get(id))
