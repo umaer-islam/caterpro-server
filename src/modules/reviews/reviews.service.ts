@@ -103,3 +103,36 @@ export async function listPackageReviews(
     pagination: buildPaginationMeta(total, page, limit),
   };
 }
+
+export async function listRecentReviews(limitRaw = 6) {
+  const { reviews } = getCollections();
+  const limit = Math.max(1, Math.min(12, Number(limitRaw) || 6));
+
+  return reviews
+    .aggregate([
+      { $sort: { rating: -1, createdAt: -1 } },
+      { $limit: limit },
+      {
+        $lookup: {
+          from: "packages",
+          localField: "packageId",
+          foreignField: "_id",
+          as: "packageDoc",
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          packageId: 1,
+          customerName: 1,
+          rating: 1,
+          comment: 1,
+          createdAt: 1,
+          packageTitle: {
+            $ifNull: [{ $arrayElemAt: ["$packageDoc.title", 0] }, "Catering Package"],
+          },
+        },
+      },
+    ])
+    .toArray();
+}

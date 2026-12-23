@@ -5,7 +5,7 @@ import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { paramStr } from "../../utils/ids.js";
-import { createReview, listPackageReviews } from "./reviews.service.js";
+import { createReview, listPackageReviews, listRecentReviews } from "./reviews.service.js";
 
 const createReviewSchema = z.object({
   bookingId: z.string().trim().min(1),
@@ -14,6 +14,14 @@ const createReviewSchema = z.object({
 });
 
 const reviewsRouter = Router();
+
+reviewsRouter.get(
+  "/recent",
+  asyncHandler(async (req, res) => {
+    const items = await listRecentReviews(Number(req.query.limit) || 6);
+    res.json({ success: true, data: items });
+  })
+);
 
 reviewsRouter.get(
   "/package/:packageId",
