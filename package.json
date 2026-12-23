@@ -45,5 +45,8 @@
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "form-data": "^2.5.7"
   }
 }
