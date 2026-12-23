@@ -16,7 +16,7 @@ uploadsRouter.post(
   requireAuth,
   validateBody(signatureSchema),
   asyncHandler(async (req, res) => {
-    const data = getCloudinaryUploadSignature(req.body.folder);
+    const data = getCloudinaryUploadSignature(req.body.folder, req.authUser!.role);
     res.json({ success: true, data });
   })
 );

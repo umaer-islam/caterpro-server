@@ -4,7 +4,7 @@ import { optionalAuth, requireAuth } from "../../middlewares/auth.middleware.js"
 import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { paramStr } from "../../utils/ids.js";
+import { httpUrlSchema, paramStr } from "../../utils/ids.js";
 import {
   createCategory,
   deleteCategory,
@@ -15,7 +15,7 @@ import {
 const createCategorySchema = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().min(5).max(400),
-  imageUrl: z.string().url().optional(),
+  imageUrl: httpUrlSchema.optional(),
   isActive: z.boolean().optional(),
 });
 

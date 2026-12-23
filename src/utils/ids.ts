@@ -1,6 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { z } from "zod";
 import { BadRequestError } from "./errors.js";
+
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => {
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "URL must use http or https protocol");
 
 export function isValidObjectId(value: string): boolean {
   return ObjectId.isValid(value) && new ObjectId(value).toString() === value;
