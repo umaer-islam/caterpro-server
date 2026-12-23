@@ -34,6 +34,15 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
   app.use("/api", apiLimiter);
 
+  app.get("/", (_req, res) => {
+    res.json({
+      success: true,
+      name: "CaterPro – Catering Service Management Platform API",
+      status: "running",
+      health: "/api/health",
+    });
+  });
+
   app.get("/api/health", async (_req, res) => {
     let dbStatus: "connected" | "not_initialized" | "error" = "not_initialized";
     if (isDbInitialized()) {

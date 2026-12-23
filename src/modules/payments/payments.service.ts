@@ -329,6 +329,41 @@ export async function verifyAndFinalizeSuccess(tranId: string, valId: string) {
   }
 }
 
+function sanitizeGatewayPayload(
+  rawPayload?: Record<string, unknown>
+): Record<string, string | number | boolean> | undefined {
+  if (!rawPayload || typeof rawPayload !== "object") {
+    return undefined;
+  }
+
+  const sanitized: Record<string, string | number | boolean> = {};
+  const entries = Object.entries(rawPayload);
+
+  for (const [key, value] of entries) {
+    if (Object.keys(sanitized).length >= 25) break;
+    if (
+      !key ||
+      key.startsWith("$") ||
+      key.includes(".") ||
+      key === "__proto__" ||
+      key === "constructor" ||
+      key === "prototype"
+    ) {
+      continue;
+    }
+
+    if (typeof value === "string") {
+      sanitized[key] = value.slice(0, 300);
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      sanitized[key] = value;
+    } else if (typeof value === "boolean") {
+      sanitized[key] = value;
+    }
+  }
+
+  return sanitized;
+}
+
 export async function markPaymentOutcome(
   tranId: string,
   outcome: "failed" | "cancelled",
@@ -341,12 +376,13 @@ export async function markPaymentOutcome(
   }
 
   const now = new Date();
+  const safePayload = sanitizeGatewayPayload(rawPayload);
   await payments.updateOne(
     { _id: payment._id, status: "initiated" },
     {
       $set: {
         status: outcome,
-        gatewayResponse: rawPayload,
+        ...(safePayload ? { gatewayResponse: safePayload } : {}),
         updatedAt: now,
       },
     }
@@ -385,7 +421,36 @@ export async function listManagerPayments(
 
   const filter = { managerId, status: "paid" as const };
   const [items, total] = await Promise.all([
-    payments.find(filter).sort({ verifiedAt: -1, createdAt: -1 }).skip(skip).limit(limit).toArray(),
+    payments
+      .aggregate([
+        { $match: filter },
+        { $sort: { verifiedAt: -1, createdAt: -1 } },
+        { $skip: skip },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: "bookings",
+            localField: "bookingId",
+            foreignField: "_id",
+            as: "bookingDoc",
+          },
+        },
+        {
+          $addFields: {
+            customerName: {
+              $ifNull: [{ $arrayElemAt: ["$bookingDoc.customerName", 0] }, "Customer"],
+            },
+            packageTitle: {
+              $ifNull: [
+                { $arrayElemAt: ["$bookingDoc.packageSnapshot.title", 0] },
+                "Catering Package",
+              ],
+            },
+          },
+        },
+        { $project: { bookingDoc: 0, gatewayResponse: 0 } },
+      ])
+      .toArray(),
     payments.countDocuments(filter),
   ]);
 
@@ -401,12 +466,50 @@ export async function listAdminPayments(query: {
   const { page, limit, skip } = parsePagination(query.page, query.limit, 20, 100);
 
   const filter: Record<string, unknown> = {};
-  if (query.status && ["initiated", "paid", "failed", "cancelled"].includes(query.status)) {
+  if (
+    query.status &&
+    ["initiated", "paid", "failed", "cancelled", "refunded"].includes(query.status)
+  ) {
     filter.status = query.status;
   }
 
   const [items, total] = await Promise.all([
-    payments.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+    payments
+      .aggregate([
+        { $match: filter },
+        { $sort: { createdAt: -1 } },
+        { $skip: skip },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: "bookings",
+            localField: "bookingId",
+            foreignField: "_id",
+            as: "bookingDoc",
+          },
+        },
+        {
+          $addFields: {
+            customerName: {
+              $ifNull: [{ $arrayElemAt: ["$bookingDoc.customerName", 0] }, "Customer"],
+            },
+            managerName: {
+              $ifNull: [
+                { $arrayElemAt: ["$bookingDoc.packageSnapshot.managerName", 0] },
+                "Catering Partner",
+              ],
+            },
+            packageTitle: {
+              $ifNull: [
+                { $arrayElemAt: ["$bookingDoc.packageSnapshot.title", 0] },
+                "Catering Package",
+              ],
+            },
+          },
+        },
+        { $project: { bookingDoc: 0, gatewayResponse: 0 } },
+      ])
+      .toArray(),
     payments.countDocuments(filter),
   ]);
 

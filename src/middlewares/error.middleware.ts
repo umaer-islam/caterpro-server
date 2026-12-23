@@ -53,6 +53,33 @@ export function errorHandler(
     return;
   }
 
+  const bodyParserType =
+    typeof err === "object" && err !== null && "type" in err
+      ? (err as { type?: unknown }).type
+      : undefined;
+
+  if (bodyParserType === "entity.too.large") {
+    res.status(413).json({
+      success: false,
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Request body exceeds the 1 MB maximum size limit.",
+      },
+    });
+    return;
+  }
+
+  if (bodyParserType === "entity.parse.failed") {
+    res.status(400).json({
+      success: false,
+      error: {
+        code: "INVALID_JSON",
+        message: "Malformed JSON request payload.",
+      },
+    });
+    return;
+  }
+
   const message =
     env.NODE_ENV === "production"
       ? "An unexpected server error occurred"
