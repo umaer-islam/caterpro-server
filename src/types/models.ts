@@ -29,6 +29,9 @@ export interface UserDoc {
   status?: UserStatus;
   phone?: string;
   businessName?: string;
+  businessDescription?: string;
+  businessAddress?: string;
+  businessImage?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -48,6 +51,7 @@ export interface EmbeddedMenuItem {
   _id: string;
   name: string;
   description: string;
+  imageUrl?: string;
   course: MenuCourse;
   dietaryTags: string[];
   isSignature: boolean;

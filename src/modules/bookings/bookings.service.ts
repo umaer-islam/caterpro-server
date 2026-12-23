@@ -11,7 +11,12 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../../utils/errors.js";
-import { generateBookingCode, isValidObjectId, toObjectId } from "../../utils/ids.js";
+import {
+  escapeRegex,
+  generateBookingCode,
+  isValidObjectId,
+  toObjectId,
+} from "../../utils/ids.js";
 import { buildPaginationMeta, parsePagination } from "../../utils/pagination.js";
 import { recordAuditLog } from "../audit/audit.service.js";
 import { createNotification } from "../notifications/notifications.service.js";
@@ -235,6 +240,8 @@ export async function listAdminBookings(query: {
   limit?: unknown;
   status?: string;
   paymentStatus?: string;
+  managerId?: string;
+  eventDate?: string;
   search?: string;
 }) {
   const { bookings } = getCollections();
@@ -243,8 +250,12 @@ export async function listAdminBookings(query: {
   const filter: Record<string, unknown> = {};
   if (query.status) filter.status = query.status;
   if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+  if (query.managerId && query.managerId.trim()) filter.managerId = query.managerId.trim();
+  if (query.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(query.eventDate)) {
+    filter.eventDate = query.eventDate;
+  }
   if (query.search && query.search.trim()) {
-    const regex = { $regex: query.search.trim(), $options: "i" };
+    const regex = { $regex: escapeRegex(query.search.trim()), $options: "i" };
     filter.$or = [
       { bookingCode: regex },
       { customerName: regex },

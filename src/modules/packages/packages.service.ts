@@ -27,6 +27,7 @@ function normalizeMenuItems(
     _id: item._id && item._id.trim() ? item._id.trim() : new ObjectId().toString(),
     name: item.name.trim(),
     description: item.description.trim(),
+    ...(item.imageUrl && item.imageUrl.trim() ? { imageUrl: item.imageUrl.trim() } : {}),
     course: item.course,
     dietaryTags: item.dietaryTags.map((t) => t.trim().toLowerCase()).filter(Boolean),
     isSignature: Boolean(item.isSignature),

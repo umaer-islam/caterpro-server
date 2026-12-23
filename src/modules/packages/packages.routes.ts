@@ -5,7 +5,7 @@ import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import type { PackageStatus } from "../../types/models.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { paramStr } from "../../utils/ids.js";
+import { httpUrlSchema, paramStr } from "../../utils/ids.js";
 import {
   createPackage,
   deletePackage,
@@ -19,6 +19,7 @@ const menuItemSchema = z.object({
   _id: z.string().optional(),
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().min(2).max(300),
+  imageUrl: httpUrlSchema.optional().or(z.literal("")),
   course: z.enum(["starter", "main", "dessert", "beverage", "side"]),
   dietaryTags: z.array(z.string().trim()).default([]),
   isSignature: z.boolean().default(false),
@@ -28,8 +29,8 @@ const createPackageSchema = z.object({
   categoryId: z.string().trim().min(1),
   title: z.string().trim().min(3).max(140),
   description: z.string().trim().min(10).max(2000),
-  coverImage: z.string().url(),
-  galleryImages: z.array(z.string().url()).max(8).optional(),
+  coverImage: httpUrlSchema,
+  galleryImages: z.array(httpUrlSchema).max(8).optional(),
   pricePerPerson: z.number().positive().max(1000000),
   minGuests: z.number().int().min(1).max(100000),
   maxGuests: z.number().int().min(1).max(100000),

@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { getCollections } from "../../config/db.js";
 import type { UserDoc, UserRole, UserStatus } from "../../types/models.js";
 import { BadRequestError, NotFoundError } from "../../utils/errors.js";
-import { isValidObjectId } from "../../utils/ids.js";
+import { escapeRegex, isValidObjectId } from "../../utils/ids.js";
 import { buildPaginationMeta, parsePagination } from "../../utils/pagination.js";
 import { recordAuditLog } from "../audit/audit.service.js";
 import { createNotification } from "../notifications/notifications.service.js";
@@ -17,6 +17,9 @@ function sanitizeUser(user: UserDoc) {
     status: (user.status ?? "active") as UserStatus,
     phone: user.phone ?? "",
     businessName: user.businessName ?? "",
+    businessDescription: user.businessDescription ?? "",
+    businessAddress: user.businessAddress ?? "",
+    businessImage: user.businessImage ?? null,
     createdAt: user.createdAt ?? null,
     updatedAt: user.updatedAt ?? null,
   };
@@ -45,6 +48,9 @@ export async function updateOwnProfile(
     name?: string;
     phone?: string;
     businessName?: string;
+    businessDescription?: string;
+    businessAddress?: string;
+    businessImage?: string | null;
     image?: string | null;
   }
 ) {
@@ -54,6 +60,15 @@ export async function updateOwnProfile(
   if (payload.name !== undefined) updates.name = payload.name;
   if (payload.phone !== undefined) updates.phone = payload.phone;
   if (payload.businessName !== undefined) updates.businessName = payload.businessName;
+  if (payload.businessDescription !== undefined) {
+    updates.businessDescription = payload.businessDescription;
+  }
+  if (payload.businessAddress !== undefined) {
+    updates.businessAddress = payload.businessAddress;
+  }
+  if (payload.businessImage !== undefined) {
+    updates.businessImage = payload.businessImage;
+  }
   if (payload.image !== undefined) updates.image = payload.image;
 
   const updated = await users.findOneAndUpdate(
@@ -86,7 +101,7 @@ export async function listUsersForAdmin(query: {
     filter.status = query.status;
   }
   if (query.search && query.search.trim()) {
-    const regex = { $regex: query.search.trim(), $options: "i" };
+    const regex = { $regex: escapeRegex(query.search.trim()), $options: "i" };
     filter.$or = [{ name: regex }, { email: regex }, { businessName: regex }];
   }
 

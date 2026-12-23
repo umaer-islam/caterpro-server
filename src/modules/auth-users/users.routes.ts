@@ -4,7 +4,7 @@ import { requireAuth } from "../../middlewares/auth.middleware.js";
 import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { paramStr } from "../../utils/ids.js";
+import { httpUrlSchema, paramStr } from "../../utils/ids.js";
 import {
   getUserProfile,
   listUsersForAdmin,
@@ -17,7 +17,10 @@ const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   phone: z.string().trim().max(30).optional(),
   businessName: z.string().trim().max(120).optional(),
-  image: z.string().url().nullable().optional(),
+  businessDescription: z.string().trim().max(600).optional(),
+  businessAddress: z.string().trim().max(300).optional(),
+  businessImage: httpUrlSchema.nullable().optional(),
+  image: httpUrlSchema.nullable().optional(),
 });
 
 const updateRoleSchema = z.object({

@@ -95,6 +95,10 @@ bookingsRouter.get(
       status: typeof req.query.status === "string" ? req.query.status : undefined,
       paymentStatus:
         typeof req.query.paymentStatus === "string" ? req.query.paymentStatus : undefined,
+      managerId:
+        typeof req.query.managerId === "string" ? req.query.managerId : undefined,
+      eventDate:
+        typeof req.query.eventDate === "string" ? req.query.eventDate : undefined,
       search: typeof req.query.search === "string" ? req.query.search : undefined,
     });
     res.json({ success: true, data: result });
