@@ -13,6 +13,10 @@ import { auditRouter } from "./modules/audit/audit.routes.js";
 import { adminUsersRouter, usersRouter } from "./modules/auth-users/users.routes.js";
 import { bookingsRouter } from "./modules/bookings/bookings.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
+import {
+  adminManagerApplicationsRouter,
+  managerApplicationsRouter,
+} from "./modules/manager-applications/managerApplications.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { packagesRouter } from "./modules/packages/packages.routes.js";
 import { paymentsRouter } from "./modules/payments/payments.routes.js";
@@ -70,6 +74,8 @@ export function createApp() {
   app.use("/api/users", usersRouter);
   app.use("/api/admin/users", adminUsersRouter);
   app.use("/api/admin/audit-logs", auditRouter);
+  app.use("/api/manager-applications", managerApplicationsRouter);
+  app.use("/api/admin/manager-applications", adminManagerApplicationsRouter);
   app.use("/api/categories", categoriesRouter);
   app.use("/api/packages", packagesRouter);
   app.use("/api/bookings", bookingsRouter);

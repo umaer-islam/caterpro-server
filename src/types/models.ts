@@ -163,7 +163,36 @@ export type NotificationType =
   | "booking_status_updated"
   | "payment_verified"
   | "review_received"
-  | "role_updated";
+  | "role_updated"
+  | "manager_application_submitted"
+  | "manager_application_reviewed";
+
+export type ManagerApplicationStatus = "pending" | "approved" | "rejected";
+
+export interface ManagerApplicationDoc {
+  _id?: ObjectId;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  businessName: string;
+  businessPhone: string;
+  businessAddress: string;
+  serviceAreas: string;
+  yearsExperience: number;
+  maxGuestCapacity: number;
+  specialties: string[];
+  hygieneCertified: boolean;
+  whyJoin: string;
+  sampleMenuHighlight: string;
+  portfolioUrl?: string;
+  status: ManagerApplicationStatus;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: Date;
+  adminMessage?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export interface NotificationDoc {
   _id?: ObjectId;
@@ -181,7 +210,13 @@ export interface AuditLogDoc {
   actorId: string;
   actorRole: UserRole;
   action: string;
-  targetType: "user" | "category" | "package" | "booking" | "payment";
+  targetType:
+    | "user"
+    | "category"
+    | "package"
+    | "booking"
+    | "payment"
+    | "manager_application";
   targetId: string;
   details?: Record<string, unknown>;
   ipAddress?: string;

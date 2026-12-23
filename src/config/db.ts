@@ -4,6 +4,7 @@ import type {
   AuditLogDoc,
   BookingDoc,
   CategoryDoc,
+  ManagerApplicationDoc,
   NotificationDoc,
   PackageDoc,
   PaymentDoc,
@@ -63,6 +64,7 @@ export function getCollections(db: Db = getDb()) {
     reviews: db.collection<ReviewDoc>("reviews"),
     notifications: db.collection<NotificationDoc>("notifications"),
     auditLogs: db.collection<AuditLogDoc>("audit_logs"),
+    managerApplications: db.collection<ManagerApplicationDoc>("manager_applications"),
   };
 }
 
@@ -104,5 +106,16 @@ export async function ensureIndexes(db: Db): Promise<void> {
 
     cols.auditLogs.createIndex({ createdAt: -1 }),
     cols.auditLogs.createIndex({ actorId: 1, createdAt: -1 }),
+
+    cols.managerApplications.createIndex({ userId: 1, createdAt: -1 }),
+    cols.managerApplications.createIndex({ status: 1, createdAt: -1 }),
+    cols.managerApplications.createIndex(
+      { userId: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { status: "pending" },
+        name: "unique_pending_manager_application",
+      }
+    ),
   ]);
 }
