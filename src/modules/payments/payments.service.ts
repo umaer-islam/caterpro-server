@@ -171,6 +171,14 @@ export async function initiatePayment(
 
   const gatewayRes = await gatewayClient.initSession(payload);
   if (gatewayRes.status !== "SUCCESS" || !gatewayRes.GatewayPageURL) {
+    if (env.NODE_ENV !== "test") {
+      console.error("[SSLCommerz Init Failed]", {
+        isSandbox: env.SSLCOMMERZ_IS_SANDBOX,
+        storeIdLength: env.SSLCOMMERZ_STORE_ID.length,
+        status: gatewayRes.status,
+        failedreason: gatewayRes.failedreason,
+      });
+    }
     await payments.updateOne(
       { tranId },
       {

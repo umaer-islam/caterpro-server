@@ -14,14 +14,23 @@ const envSchema = z.object({
   BETTER_AUTH_AUDIENCE: z.string().default("http://localhost:3000"),
   JWT_FALLBACK_SECRET: z.string().default(""),
 
-  SSLCOMMERZ_STORE_ID: z.string().default(""),
-  SSLCOMMERZ_STORE_PASSWD: z.string().default(""),
+  SSLCOMMERZ_STORE_ID: z.string().trim().default(""),
+  SSLCOMMERZ_STORE_PASSWD: z.string().trim().default(""),
   SSLCOMMERZ_IS_SANDBOX: z
     .string()
+    .trim()
     .default("true")
     .transform((v) => v.toLowerCase() === "true"),
-  SERVER_BASE_URL: z.string().default("http://localhost:5000"),
-  CLIENT_BASE_URL: z.string().default("http://localhost:3000"),
+  SERVER_BASE_URL: z
+    .string()
+    .trim()
+    .default("http://localhost:5000")
+    .transform((v) => v.replace(/\/+$/, "")),
+  CLIENT_BASE_URL: z
+    .string()
+    .trim()
+    .default("http://localhost:3000")
+    .transform((v) => v.replace(/\/+$/, "")),
 
   GEMINI_API_KEY: z.string().trim().default(""),
   GEMINI_MODEL: z.string().trim().default("gemini-helium"),
