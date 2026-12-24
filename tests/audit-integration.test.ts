@@ -515,6 +515,7 @@ describe("Comprehensive CaterPro Integration & Security Audit", () => {
 
     const okRedirect = await request(app)
       .post("/api/payments/success")
+      .set("Origin", "https://sandbox.sslcommerz.com")
       .send({ tran_id: lastTranId, val_id: "VAL_OK" });
     expect(okRedirect.status).toBe(303);
     expect(okRedirect.headers.location).toContain("status=success");

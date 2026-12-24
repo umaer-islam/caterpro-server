@@ -35,7 +35,23 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );
-  app.use(cors(corsOptions));
+  const paymentCallbackPaths = new Set([
+    "/api/payments/success",
+    "/api/payments/fail",
+    "/api/payments/cancel",
+    "/api/payments/ipn",
+  ]);
+  const corsMiddleware = cors(corsOptions);
+  app.use((req, res, next) => {
+    // Browser-submitted POST callbacks from SSLCommerz carry Origin: https://sandbox.sslcommerz.com
+    // (or live bank/gateway domains); they are verified server-side and redirect via 303,
+    // so skip credentialed JSON-API CORS on these exact callback routes only.
+    if (req.method === "POST" && paymentCallbackPaths.has(req.path)) {
+      next();
+      return;
+    }
+    corsMiddleware(req, res, next);
+  });
 
   if (env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
