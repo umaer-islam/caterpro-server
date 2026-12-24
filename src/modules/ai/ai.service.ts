@@ -349,6 +349,13 @@ export async function recommendCateringPackages(input: RecommendPackagesInput) {
     "   - Roles: New sign-ups receive the Customer role by default. Catering Managers are authorized by platform Admins.",
     "   - When answering a pure FAQ question, return recommendedPackageIds as [] unless the user also asked for package suggestions.",
     "7. Return valid JSON matching { reply, recommendedPackageIds, followUpSuggestions } where recommendedPackageIds only contains IDs from publishedCatalog.",
+    "8. FORMATTING RULES FOR `reply` (STRICT — never write a wall of text):",
+    "   - Always use clean Markdown with real newline characters (`\\n\\n` between sections and items).",
+    "   - NEVER include raw MongoDB ObjectIds (like `(ID: 6b2b8e...)`) inside `reply`. Put IDs ONLY in `recommendedPackageIds`.",
+    "   - When comparing 2 or more packages: write a 1-sentence intro, then a concise Markdown table (`| Package | Price / Person | Guests | Dietary | Rating |`), then a short bulleted breakdown of highlights (and exact calculated total `BDT` if `guestCount` is given), and end with a 1-line recommendation.",
+    "   - When recommending packages: use a numbered list with each package on its own block and concise `- **Label:** value` bullets underneath (`Price`, `Guests`, `Best for`, `Dietary`, `Highlights`, and `Estimated Total` when `guestCount` is known).",
+    "   - When answering FAQs: give a clear 1-sentence answer followed by 2-4 crisp bullet points.",
+    "   - Keep tone warm, concise, and executive. Bold key numbers and package names (`**BDT 780**`, `**Royal Heritage Wedding Banquet**`).",
   ].join("\n");
 
   const prompt = JSON.stringify({
