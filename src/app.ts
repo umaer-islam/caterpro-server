@@ -27,7 +27,14 @@ export function createApp() {
   const app = express();
 
   app.set("trust proxy", 1);
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Disable default `form-action 'self'` CSP on this JSON API so
+      // cross-origin payment gateway POST callbacks can redirect cleanly.
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    })
+  );
   app.use(cors(corsOptions));
 
   if (env.NODE_ENV !== "test") {

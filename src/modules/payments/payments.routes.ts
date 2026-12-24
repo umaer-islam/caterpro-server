@@ -27,6 +27,13 @@ function readField(
   return typeof value === "string" ? value.trim() : "";
 }
 
+function redirectToClient(res: import("express").Response, pathWithQuery: string) {
+  const base = /^https?:\/\//i.test(env.CLIENT_BASE_URL)
+    ? env.CLIENT_BASE_URL
+    : `https://${env.CLIENT_BASE_URL.replace(/^\/+/, "")}`;
+  res.redirect(303, `${base}${pathWithQuery}`);
+}
+
 const paymentsRouter = Router();
 
 paymentsRouter.post(
@@ -58,20 +65,20 @@ paymentsRouter.post(
     const valId = readField(body, "val_id") || readField(query, "val_id");
 
     if (!tranId || !valId) {
-      res.redirect(
-        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=error&reason=missing_params`
-      );
+      redirectToClient(res, "/dashboard/customer/payments?status=error&reason=missing_params");
       return;
     }
 
     try {
       await verifyAndFinalizeSuccess(tranId, valId);
-      res.redirect(
-        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=success&tranId=${encodeURIComponent(tranId)}`
+      redirectToClient(
+        res,
+        `/dashboard/customer/payments?status=success&tranId=${encodeURIComponent(tranId)}`
       );
     } catch {
-      res.redirect(
-        `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
+      redirectToClient(
+        res,
+        `/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
       );
     }
   })
@@ -85,8 +92,9 @@ paymentsRouter.post(
     if (tranId) {
       await markPaymentOutcome(tranId, "failed", body);
     }
-    res.redirect(
-      `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
+    redirectToClient(
+      res,
+      `/dashboard/customer/payments?status=failed&tranId=${encodeURIComponent(tranId)}`
     );
   })
 );
@@ -99,8 +107,9 @@ paymentsRouter.post(
     if (tranId) {
       await markPaymentOutcome(tranId, "cancelled", body);
     }
-    res.redirect(
-      `${env.CLIENT_BASE_URL}/dashboard/customer/payments?status=cancelled&tranId=${encodeURIComponent(tranId)}`
+    redirectToClient(
+      res,
+      `/dashboard/customer/payments?status=cancelled&tranId=${encodeURIComponent(tranId)}`
     );
   })
 );

@@ -516,7 +516,7 @@ describe("Comprehensive CaterPro Integration & Security Audit", () => {
     const okRedirect = await request(app)
       .post("/api/payments/success")
       .send({ tran_id: lastTranId, val_id: "VAL_OK" });
-    expect(okRedirect.status).toBe(302);
+    expect(okRedirect.status).toBe(303);
     expect(okRedirect.headers.location).toContain("status=success");
 
     // Duplicate payment init blocked
@@ -544,7 +544,7 @@ describe("Comprehensive CaterPro Integration & Security Audit", () => {
     const dupCallback = await request(app)
       .post("/api/payments/success")
       .send({ tran_id: "TXN-CONCURRENT-DUP", val_id: "VAL_OK_2" });
-    expect(dupCallback.status).toBe(302);
+    expect(dupCallback.status).toBe(303);
     expect(dupCallback.headers.location).toContain("status=failed");
 
     const paidDocs = await mockDb

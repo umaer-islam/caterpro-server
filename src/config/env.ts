@@ -53,4 +53,17 @@ if (parsed.data.NODE_ENV === "production" && !process.env.MONGODB_URI?.trim()) {
   process.exit(1);
 }
 
+if (parsed.data.NODE_ENV === "production") {
+  if (/localhost|127\.0\.0\.1/i.test(parsed.data.SERVER_BASE_URL)) {
+    console.warn(
+      "[env warning] SERVER_BASE_URL points to localhost in production — SSLCommerz callbacks will be blocked!"
+    );
+  }
+  if (/localhost|127\.0\.0\.1/i.test(parsed.data.CLIENT_BASE_URL)) {
+    console.warn(
+      "[env warning] CLIENT_BASE_URL points to localhost in production — payment redirects will be blocked!"
+    );
+  }
+}
+
 export const env = parsed.data;
