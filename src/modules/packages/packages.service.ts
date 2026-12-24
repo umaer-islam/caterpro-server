@@ -205,11 +205,14 @@ export async function listManagerPackages(
   };
 }
 
-export async function getPackageById(packageId: string, viewer?: { id: string; role: UserRole }) {
+export async function getPackageById(idOrSlug: string, viewer?: { id: string; role: UserRole }) {
   const { packages, categories, users, reviews } = getCollections();
-  const _id = toObjectId(packageId, "package ID");
+  const key = idOrSlug.trim();
+  const filter = isValidObjectId(key)
+    ? { _id: new ObjectId(key) }
+    : { slug: key.toLowerCase() };
 
-  const pkg = await packages.findOne({ _id });
+  const pkg = await packages.findOne(filter);
   if (!pkg) {
     throw new NotFoundError("Catering package not found");
   }
@@ -243,6 +246,7 @@ export async function getPackageById(packageId: string, viewer?: { id: string; r
 export interface CreatePackageInput {
   categoryId: string;
   title: string;
+  slug?: string;
   description: string;
   coverImage: string;
   galleryImages?: string[];
@@ -253,6 +257,46 @@ export interface CreatePackageInput {
   dietaryTags?: string[];
   menuItems: Array<Omit<EmbeddedMenuItem, "_id"> & { _id?: string }>;
   status?: PackageStatus;
+}
+
+async function resolvePackageSlug(
+  requestedSlug: string | undefined,
+  title: string,
+  excludeId?: ObjectId
+): Promise<string> {
+  const { packages } = getCollections();
+  const trimmed = requestedSlug?.trim();
+
+  if (trimmed) {
+    const normalized = slugify(trimmed);
+    if (!normalized || normalized.length < 3) {
+      throw new BadRequestError(
+        "Custom slug must contain at least 3 letters or numbers."
+      );
+    }
+    if (isValidObjectId(normalized)) {
+      throw new BadRequestError(
+        "Custom slug cannot match a MongoDB ObjectId format."
+      );
+    }
+    const existing = await packages.findOne({
+      slug: normalized,
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+    });
+    if (existing) {
+      throw new ConflictError(
+        "This package slug is already in use. Please choose another."
+      );
+    }
+    return normalized;
+  }
+
+  const baseSlug = slugify(title) || "catering-package";
+  const taken = await packages.findOne({
+    slug: baseSlug,
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+  });
+  return taken ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
 }
 
 export async function createPackage(managerId: string, input: CreatePackageInput) {
@@ -269,8 +313,7 @@ export async function createPackage(managerId: string, input: CreatePackageInput
   }
 
   const now = new Date();
-  const baseSlug = slugify(input.title);
-  const slug = `${baseSlug}-${Date.now().toString(36)}`;
+  const slug = await resolvePackageSlug(input.slug, input.title);
 
   const doc: Omit<PackageDoc, "_id"> = {
     managerId,
@@ -293,8 +336,17 @@ export async function createPackage(managerId: string, input: CreatePackageInput
     updatedAt: now,
   };
 
-  const result = await packages.insertOne(doc);
-  return { ...doc, _id: result.insertedId };
+  try {
+    const result = await packages.insertOne(doc);
+    return { ...doc, _id: result.insertedId };
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      throw new ConflictError(
+        "This package slug is already in use. Please choose another."
+      );
+    }
+    throw err;
+  }
 }
 
 export async function updatePackage(
@@ -332,6 +384,13 @@ export async function updatePackage(
     updates.categoryId = categoryObjId;
   }
   if (input.title !== undefined) updates.title = input.title.trim();
+  if (input.slug !== undefined && input.slug.trim() !== "") {
+    updates.slug = await resolvePackageSlug(
+      input.slug,
+      input.title ?? existing.title,
+      _id
+    );
+  }
   if (input.description !== undefined) updates.description = input.description.trim();
   if (input.coverImage !== undefined) updates.coverImage = input.coverImage;
   if (input.galleryImages !== undefined) updates.galleryImages = input.galleryImages;
@@ -349,11 +408,21 @@ export async function updatePackage(
   }
   if (input.status !== undefined) updates.status = input.status;
 
-  const updated = await packages.findOneAndUpdate(
-    { _id },
-    { $set: updates },
-    { returnDocument: "after" }
-  );
+  let updated;
+  try {
+    updated = await packages.findOneAndUpdate(
+      { _id },
+      { $set: updates },
+      { returnDocument: "after" }
+    );
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      throw new ConflictError(
+        "This package slug is already in use. Please choose another."
+      );
+    }
+    throw err;
+  }
 
   if (actor.role === "admin" && existing.managerId !== actor.id) {
     await recordAuditLog({

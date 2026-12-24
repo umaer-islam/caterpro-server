@@ -28,6 +28,7 @@ const menuItemSchema = z.object({
 const createPackageSchema = z.object({
   categoryId: z.string().trim().min(1),
   title: z.string().trim().min(3).max(140),
+  slug: z.string().trim().max(120).optional().or(z.literal("")),
   description: z.string().trim().min(10).max(2000),
   coverImage: httpUrlSchema,
   galleryImages: z.array(httpUrlSchema).max(8).optional(),

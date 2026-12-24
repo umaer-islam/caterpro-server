@@ -75,6 +75,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     cols.categories.createIndex({ slug: 1 }, { unique: true }),
     cols.categories.createIndex({ isActive: 1 }),
 
+    cols.packages.createIndex({ slug: 1 }, { unique: true, sparse: true }),
     cols.packages.createIndex({ status: 1, categoryId: 1, pricePerPerson: 1 }),
     cols.packages.createIndex({ managerId: 1, status: 1 }),
     cols.packages.createIndex(
