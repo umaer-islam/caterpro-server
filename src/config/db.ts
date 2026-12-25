@@ -9,6 +9,7 @@ import type {
   PackageDoc,
   PaymentDoc,
   ReviewDoc,
+  SupportTicketDoc,
   UserDoc,
 } from "../types/models.js";
 
@@ -65,6 +66,7 @@ export function getCollections(db: Db = getDb()) {
     notifications: db.collection<NotificationDoc>("notifications"),
     auditLogs: db.collection<AuditLogDoc>("audit_logs"),
     managerApplications: db.collection<ManagerApplicationDoc>("manager_applications"),
+    supportTickets: db.collection<SupportTicketDoc>("support_tickets"),
   };
 }
 
@@ -118,5 +120,10 @@ export async function ensureIndexes(db: Db): Promise<void> {
         name: "unique_pending_manager_application",
       }
     ),
+
+    cols.supportTickets.createIndex({ ticketCode: 1 }, { unique: true }),
+    cols.supportTickets.createIndex({ requesterId: 1, updatedAt: -1 }),
+    cols.supportTickets.createIndex({ assignedManagerId: 1, updatedAt: -1 }),
+    cols.supportTickets.createIndex({ status: 1, updatedAt: -1 }),
   ]);
 }

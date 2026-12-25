@@ -165,7 +165,70 @@ export type NotificationType =
   | "review_received"
   | "role_updated"
   | "manager_application_submitted"
-  | "manager_application_reviewed";
+  | "manager_application_reviewed"
+  | "support_ticket_created"
+  | "support_ticket_replied"
+  | "support_complaint_assigned"
+  | "support_ticket_updated";
+
+export type SupportTicketCategory =
+  | "booking"
+  | "payment"
+  | "package"
+  | "account"
+  | "complaint"
+  | "technical"
+  | "other";
+
+export type SupportTicketPriority = "low" | "normal" | "high";
+
+export type SupportTicketStatus =
+  | "open"
+  | "in_progress"
+  | "awaiting_manager"
+  | "resolved"
+  | "closed";
+
+export type ManagerReplyTarget = "admin" | "customer";
+
+export type SupportMessageVisibility = "public" | "admin_manager";
+
+export interface SupportMessage {
+  _id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: UserRole;
+  body: string;
+  visibility: SupportMessageVisibility;
+  recipientTarget: "all" | "admin" | "customer" | "manager";
+  createdAt: Date;
+}
+
+export interface SupportTicketDoc {
+  _id?: ObjectId;
+  ticketCode: string;
+  requesterId: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: Exclude<UserRole, "admin">;
+  subject: string;
+  description: string;
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  status: SupportTicketStatus;
+  bookingId?: ObjectId;
+  bookingCode?: string;
+  assignedManagerId?: string;
+  assignedManagerName?: string;
+  assignedBy?: string;
+  assignedAt?: Date;
+  managerReplyTarget?: ManagerReplyTarget;
+  escalationNote?: string;
+  messages: SupportMessage[];
+  lastMessageAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export type ManagerApplicationStatus = "pending" | "approved" | "rejected";
 
@@ -216,7 +279,8 @@ export interface AuditLogDoc {
     | "package"
     | "booking"
     | "payment"
-    | "manager_application";
+    | "manager_application"
+    | "support_ticket";
   targetId: string;
   details?: Record<string, unknown>;
   ipAddress?: string;

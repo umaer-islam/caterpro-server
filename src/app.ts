@@ -21,6 +21,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { packagesRouter } from "./modules/packages/packages.routes.js";
 import { paymentsRouter } from "./modules/payments/payments.routes.js";
 import { reviewsRouter } from "./modules/reviews/reviews.routes.js";
+import { supportRouter } from "./modules/support/support.routes.js";
 import { uploadsRouter } from "./modules/uploads/uploads.routes.js";
 
 export function createApp() {
@@ -104,6 +105,7 @@ export function createApp() {
   app.use("/api/bookings", bookingsRouter);
   app.use("/api/payments", paymentsRouter);
   app.use("/api/reviews", reviewsRouter);
+  app.use("/api/support", supportRouter);
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/ai", aiRouter);
