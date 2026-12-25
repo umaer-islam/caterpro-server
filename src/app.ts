@@ -17,6 +17,10 @@ import {
   adminManagerApplicationsRouter,
   managerApplicationsRouter,
 } from "./modules/manager-applications/managerApplications.routes.js";
+import {
+  adminNewsletterRouter,
+  newsletterRouter,
+} from "./modules/newsletter/newsletter.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { packagesRouter } from "./modules/packages/packages.routes.js";
 import { paymentsRouter } from "./modules/payments/payments.routes.js";
@@ -107,6 +111,8 @@ export function createApp() {
   app.use("/api/reviews", reviewsRouter);
   app.use("/api/support", supportRouter);
   app.use("/api/notifications", notificationsRouter);
+  app.use("/api/newsletter", newsletterRouter);
+  app.use("/api/admin/newsletter", adminNewsletterRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/ai", aiRouter);
   app.use("/api/uploads", uploadsRouter);

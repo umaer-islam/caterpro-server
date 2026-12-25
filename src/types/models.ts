@@ -169,7 +169,8 @@ export type NotificationType =
   | "support_ticket_created"
   | "support_ticket_replied"
   | "support_complaint_assigned"
-  | "support_ticket_updated";
+  | "support_ticket_updated"
+  | "newsletter_subscribed";
 
 export type SupportTicketCategory =
   | "booking"
@@ -280,9 +281,23 @@ export interface AuditLogDoc {
     | "booking"
     | "payment"
     | "manager_application"
-    | "support_ticket";
+    | "support_ticket"
+    | "newsletter_subscriber";
   targetId: string;
   details?: Record<string, unknown>;
   ipAddress?: string;
   createdAt: Date;
+}
+
+export type NewsletterSubscriberStatus = "active" | "unsubscribed";
+
+export interface NewsletterSubscriberDoc {
+  _id?: ObjectId;
+  email: string;
+  status: NewsletterSubscriberStatus;
+  source: string;
+  subscribedAt: Date;
+  unsubscribedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
