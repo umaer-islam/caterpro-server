@@ -358,6 +358,10 @@ export async function recommendCateringPackages(input: RecommendPackagesInput) {
     "   - Keep tone warm, concise, and executive. Bold key numbers and package names (`**BDT 780**`, `**Royal Heritage Wedding Banquet**`).",
   ].join("\n");
 
+  const promptCatalog = groundedCatalog.map(
+    ({ coverImage: _coverImage, ...rest }) => rest
+  );
+
   const prompt = JSON.stringify({
     userRequest: input.message,
     constraints: {
@@ -368,7 +372,7 @@ export async function recommendCateringPackages(input: RecommendPackagesInput) {
       dietaryPreferences: input.dietaryPreferences ?? [],
       exactFilterMatched: exactMatch,
     },
-    publishedCatalog: groundedCatalog,
+    publishedCatalog: promptCatalog,
   });
 
   const runner = customAiRunner ?? defaultAiRunner;

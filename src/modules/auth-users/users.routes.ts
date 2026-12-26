@@ -47,7 +47,11 @@ usersRouter.patch(
   requireAuth,
   validateBody(updateProfileSchema),
   asyncHandler(async (req, res) => {
-    const updated = await updateOwnProfile(req.authUser!.id, req.body);
+    const updated = await updateOwnProfile(
+      req.authUser!.id,
+      req.body,
+      req.authUser!.role
+    );
     res.json({ success: true, data: updated });
   })
 );

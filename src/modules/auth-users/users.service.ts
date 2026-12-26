@@ -52,22 +52,26 @@ export async function updateOwnProfile(
     businessAddress?: string;
     businessImage?: string | null;
     image?: string | null;
-  }
+  },
+  role: UserRole = "customer"
 ) {
   const { users } = getCollections();
   const updates: Record<string, unknown> = { updatedAt: new Date() };
+  const canManageBusiness = role === "manager" || role === "admin";
 
   if (payload.name !== undefined) updates.name = payload.name;
   if (payload.phone !== undefined) updates.phone = payload.phone;
-  if (payload.businessName !== undefined) updates.businessName = payload.businessName;
-  if (payload.businessDescription !== undefined) {
-    updates.businessDescription = payload.businessDescription;
-  }
-  if (payload.businessAddress !== undefined) {
-    updates.businessAddress = payload.businessAddress;
-  }
-  if (payload.businessImage !== undefined) {
-    updates.businessImage = payload.businessImage;
+  if (canManageBusiness) {
+    if (payload.businessName !== undefined) updates.businessName = payload.businessName;
+    if (payload.businessDescription !== undefined) {
+      updates.businessDescription = payload.businessDescription;
+    }
+    if (payload.businessAddress !== undefined) {
+      updates.businessAddress = payload.businessAddress;
+    }
+    if (payload.businessImage !== undefined) {
+      updates.businessImage = payload.businessImage;
+    }
   }
   if (payload.image !== undefined) updates.image = payload.image;
 

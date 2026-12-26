@@ -26,14 +26,39 @@ function generateTicketCode(): string {
   return `TKT-${token}`;
 }
 
+const VALID_TICKET_STATUSES = new Set<string>([
+  "open",
+  "in_progress",
+  "awaiting_manager",
+  "resolved",
+  "closed",
+]);
+
+const VALID_TICKET_CATEGORIES = new Set<string>([
+  "booking",
+  "payment",
+  "package",
+  "account",
+  "complaint",
+  "technical",
+  "other",
+]);
+
+const VALID_REQUESTER_ROLES = new Set<string>(["customer", "manager"]);
+
+function resolveUserId(user: { _id?: unknown; id?: string }): string {
+  return user.id ?? String(user._id ?? "");
+}
+
 async function getAdminUserIds(): Promise<string[]> {
   const { users } = getCollections();
   const admins = await users
-    .find({ role: "admin" }, { projection: { _id: 1, id: 1 } })
+    .find(
+      { role: "admin", status: { $ne: "suspended" } },
+      { projection: { _id: 1, id: 1 } }
+    )
     .toArray();
-  return admins
-    .map((a) => String(a._id ?? (a as unknown as { id?: string }).id ?? ""))
-    .filter(Boolean);
+  return admins.map((a) => resolveUserId(a)).filter(Boolean);
 }
 
 async function notifyAdmins(params: {
@@ -46,7 +71,7 @@ async function notifyAdmins(params: {
     | "support_ticket_updated";
 }) {
   const adminIds = await getAdminUserIds();
-  await Promise.all(
+  await Promise.allSettled(
     adminIds.map((recipientId) =>
       createNotification({
         recipientId,
@@ -192,7 +217,7 @@ export async function listMySupportTickets(
   const { page, limit, skip } = parsePagination(query.page, query.limit, 20, 50);
 
   const filter: Record<string, unknown> = { requesterId: actor.id };
-  if (query.status) {
+  if (query.status && VALID_TICKET_STATUSES.has(query.status)) {
     filter.status = query.status;
   }
 
@@ -220,7 +245,7 @@ export async function listAssignedSupportTickets(
   const { page, limit, skip } = parsePagination(query.page, query.limit, 20, 50);
 
   const filter: Record<string, unknown> = { assignedManagerId: actor.id };
-  if (query.status) {
+  if (query.status && VALID_TICKET_STATUSES.has(query.status)) {
     filter.status = query.status;
   }
 
@@ -256,9 +281,15 @@ export async function listAdminSupportTickets(
   const { page, limit, skip } = parsePagination(query.page, query.limit, 25, 100);
 
   const filter: Record<string, unknown> = {};
-  if (query.status) filter.status = query.status;
-  if (query.category) filter.category = query.category;
-  if (query.requesterRole) filter.requesterRole = query.requesterRole;
+  if (query.status && VALID_TICKET_STATUSES.has(query.status)) {
+    filter.status = query.status;
+  }
+  if (query.category && VALID_TICKET_CATEGORIES.has(query.category)) {
+    filter.category = query.category;
+  }
+  if (query.requesterRole && VALID_REQUESTER_ROLES.has(query.requesterRole)) {
+    filter.requesterRole = query.requesterRole;
+  }
   if (query.escalated === "true") {
     filter.assignedManagerId = { $exists: true, $ne: "" };
   } else if (query.escalated === "false") {
@@ -522,12 +553,13 @@ export async function assignTicketToManager(
   const manager = await users.findOne({
     $or: managerLookup,
     role: "manager",
+    status: { $ne: "suspended" },
   });
   if (!manager) {
-    throw new NotFoundError("Target Catering Manager not found");
+    throw new NotFoundError("Active Catering Manager not found");
   }
 
-  const managerId = String(manager._id ?? input.managerId);
+  const managerId = resolveUserId(manager) || input.managerId;
   const managerName =
     (manager as unknown as { businessName?: string }).businessName ||
     manager.name ||

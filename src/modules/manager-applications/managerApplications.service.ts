@@ -101,7 +101,7 @@ export async function submitManagerApplication(
     .find({ role: "admin", status: { $ne: "suspended" } })
     .toArray();
 
-  await Promise.all(
+  await Promise.allSettled(
     admins.map((admin) =>
       createNotification({
         recipientId: admin.id ?? admin._id.toString(),

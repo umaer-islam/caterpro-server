@@ -2,7 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
-import { paymentInitLimiter } from "../../middlewares/rateLimit.middleware.js";
+import {
+  paymentCallbackLimiter,
+  paymentInitLimiter,
+} from "../../middlewares/rateLimit.middleware.js";
 import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -58,6 +61,7 @@ paymentsRouter.post(
 
 paymentsRouter.post(
   "/success",
+  paymentCallbackLimiter,
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const query = req.query as Record<string, unknown>;
@@ -86,6 +90,7 @@ paymentsRouter.post(
 
 paymentsRouter.post(
   "/fail",
+  paymentCallbackLimiter,
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const tranId = readField(body, "tran_id");
@@ -101,6 +106,7 @@ paymentsRouter.post(
 
 paymentsRouter.post(
   "/cancel",
+  paymentCallbackLimiter,
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const tranId = readField(body, "tran_id");
@@ -116,6 +122,7 @@ paymentsRouter.post(
 
 paymentsRouter.post(
   "/ipn",
+  paymentCallbackLimiter,
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const status = readField(body, "status").toUpperCase();
@@ -128,14 +135,24 @@ paymentsRouter.post(
       return;
     }
 
-    if (storeId && env.SSLCOMMERZ_STORE_ID && storeId !== env.SSLCOMMERZ_STORE_ID) {
+    if (env.SSLCOMMERZ_STORE_ID && storeId && storeId !== env.SSLCOMMERZ_STORE_ID) {
       res.status(400).json({ success: false, message: "Invalid store_id" });
       return;
     }
 
     if ((status === "VALID" || status === "VALIDATED") && valId) {
-      const payment = await verifyAndFinalizeSuccess(tranId, valId);
-      res.json({ success: true, data: { status: payment.status, tranId } });
+      try {
+        const payment = await verifyAndFinalizeSuccess(tranId, valId);
+        res.json({ success: true, data: { status: payment.status, tranId } });
+      } catch (err) {
+        if (env.NODE_ENV !== "test") {
+          console.error("[SSLCommerz IPN Validation Failed]", {
+            tranId,
+            error: err instanceof Error ? err.message : "unknown",
+          });
+        }
+        res.status(400).json({ success: false, message: "IPN validation failed" });
+      }
       return;
     }
 

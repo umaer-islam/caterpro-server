@@ -1,5 +1,6 @@
 import { getCollections } from "../../config/db.js";
 import type { AuditLogDoc, UserRole } from "../../types/models.js";
+import { escapeRegex } from "../../utils/ids.js";
 import { buildPaginationMeta, parsePagination } from "../../utils/pagination.js";
 
 export interface RecordAuditInput {
@@ -39,8 +40,11 @@ export async function listAuditLogs(query: {
   if (query.targetType) {
     filter.targetType = query.targetType;
   }
-  if (query.action) {
-    filter.action = { $regex: query.action, $options: "i" };
+  if (query.action && query.action.trim()) {
+    filter.action = {
+      $regex: escapeRegex(query.action.trim().slice(0, 80)),
+      $options: "i",
+    };
   }
 
   const [items, total] = await Promise.all([

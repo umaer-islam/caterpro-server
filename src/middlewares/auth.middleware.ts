@@ -73,6 +73,8 @@ export async function verifyJwtToken(token: string): Promise<JWTPayload> {
   }
 }
 
+let warnedMissingSid = false;
+
 async function resolveAuthenticatedUser(token: string): Promise<AuthenticatedUser> {
   const payload = await verifyJwtToken(token);
   const sub = typeof payload.sub === "string" ? payload.sub : undefined;
@@ -98,6 +100,11 @@ async function resolveAuthenticatedUser(token: string): Promise<AuthenticatedUse
     ) {
       throw new UnauthorizedError("Session has been revoked or expired");
     }
+  } else if (env.NODE_ENV === "production" && !warnedMissingSid) {
+    warnedMissingSid = true;
+    console.warn(
+      "[auth warning] Verified JWT did not include a `sid` claim; session-revocation lookup was skipped."
+    );
   }
 
   const { users } = getCollections();
@@ -108,8 +115,8 @@ async function resolveAuthenticatedUser(token: string): Promise<AuthenticatedUse
     if (isValidObjectId(sub)) {
       queryFilters.push({ _id: new ObjectId(sub) });
     }
-  }
-  if (email) {
+  } else if (email) {
+    // Only fall back to email matching when no immutable subject claim exists
     queryFilters.push({ email: email.toLowerCase() });
   }
 

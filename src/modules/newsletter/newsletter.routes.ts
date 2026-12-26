@@ -32,7 +32,11 @@ newsletterRouter.post(
     const result = await subscribeNewsletter(req.body);
     res.status(result.alreadySubscribed ? 200 : 201).json({
       success: true,
-      data: result,
+      data: {
+        subscribed: true,
+        alreadySubscribed: result.alreadySubscribed,
+        reactivated: result.reactivated,
+      },
     });
   })
 );

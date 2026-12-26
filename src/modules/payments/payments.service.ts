@@ -125,6 +125,12 @@ export async function initiatePayment(
 
   const tranId = generateTranId(booking.bookingCode);
   const now = new Date();
+  // Retire any stale uncompleted initiated attempts for this booking so
+  // callers cannot stack unbounded initiated records.
+  await payments.updateMany(
+    { bookingId: booking._id!, status: "initiated" },
+    { $set: { status: "cancelled", updatedAt: now } }
+  );
   const paymentDoc: Omit<PaymentDoc, "_id"> = {
     bookingId: booking._id!,
     bookingCode: booking.bookingCode,
@@ -251,12 +257,13 @@ export async function verifyAndFinalizeSuccess(tranId: string, valId: string) {
 
   if (!validStatus || !amountMatches || !tranMatches || !currencyMatches) {
     const failedAt = new Date();
+    const safeValidation = sanitizeGatewayPayload(validation);
     await payments.updateOne(
       { _id: payment._id, status: { $ne: "paid" } },
       {
         $set: {
           status: "failed",
-          gatewayResponse: validation,
+          ...(safeValidation ? { gatewayResponse: safeValidation } : {}),
           updatedAt: failedAt,
         },
       }
@@ -269,6 +276,7 @@ export async function verifyAndFinalizeSuccess(tranId: string, valId: string) {
   }
 
   const now = new Date();
+  const safeValidation = sanitizeGatewayPayload(validation);
   try {
     const updatedPayment = await payments.findOneAndUpdate(
       { _id: payment._id, status: { $ne: "paid" } },
@@ -284,7 +292,7 @@ export async function verifyAndFinalizeSuccess(tranId: string, valId: string) {
             typeof validation.card_type === "string"
               ? validation.card_type
               : undefined,
-          gatewayResponse: validation,
+          ...(safeValidation ? { gatewayResponse: safeValidation } : {}),
           verifiedAt: now,
           updatedAt: now,
         },
@@ -412,10 +420,21 @@ export async function listCustomerPayments(
   const { page, limit, skip } = parsePagination(query.page, query.limit, 20, 50);
 
   const filter = { customerId };
-  const [items, total] = await Promise.all([
-    payments.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+  const [rawItems, total] = await Promise.all([
+    payments
+      .find(filter, { projection: { gatewayResponse: 0 } })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
     payments.countDocuments(filter),
   ]);
+
+  const items = rawItems.map((doc) => {
+    const safe = { ...doc };
+    delete (safe as { gatewayResponse?: unknown }).gatewayResponse;
+    return safe;
+  });
 
   return { items, pagination: buildPaginationMeta(total, page, limit) };
 }

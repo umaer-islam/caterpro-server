@@ -64,6 +64,21 @@ if (parsed.data.NODE_ENV === "production") {
       "[env warning] CLIENT_BASE_URL points to localhost in production — payment redirects will be blocked!"
     );
   }
+  if (/localhost|127\.0\.0\.1/i.test(parsed.data.BETTER_AUTH_JWKS_URL)) {
+    console.warn(
+      "[env warning] BETTER_AUTH_JWKS_URL points to localhost in production — JWT verification will fail!"
+    );
+  }
+  if (/localhost|127\.0\.0\.1/i.test(parsed.data.BETTER_AUTH_ISSUER)) {
+    console.warn(
+      "[env warning] BETTER_AUTH_ISSUER points to localhost in production — JWT issuer checks will fail!"
+    );
+  }
+  if (/localhost|127\.0\.0\.1/i.test(parsed.data.BETTER_AUTH_AUDIENCE)) {
+    console.warn(
+      "[env warning] BETTER_AUTH_AUDIENCE points to localhost in production — JWT audience checks will fail!"
+    );
+  }
 }
 
 export const env = parsed.data;

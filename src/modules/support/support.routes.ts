@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { supportTicketLimiter } from "../../middlewares/rateLimit.middleware.js";
 import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -65,6 +66,7 @@ supportRouter.post(
   "/tickets",
   requireAuth,
   requireRole("customer", "manager"),
+  supportTicketLimiter,
   validateBody(createTicketSchema),
   asyncHandler(async (req, res) => {
     const ticket = await createSupportTicket(req.authUser!, req.body);

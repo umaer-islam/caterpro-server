@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { managerApplicationLimiter } from "../../middlewares/rateLimit.middleware.js";
 import { requireRole } from "../../middlewares/role.middleware.js";
 import { validateBody } from "../../middlewares/validate.middleware.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -37,6 +38,7 @@ managerApplicationsRouter.post(
   "/",
   requireAuth,
   requireRole("customer"),
+  managerApplicationLimiter,
   validateBody(submitSchema),
   asyncHandler(async (req, res) => {
     const data = await submitManagerApplication(req.authUser!, {

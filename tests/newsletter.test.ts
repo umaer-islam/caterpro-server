@@ -93,8 +93,15 @@ describe("Newsletter Subscription & Admin Management", () => {
 
     expect(first.status).toBe(201);
     expect(first.body.success).toBe(true);
+    expect(first.body.data.subscribed).toBe(true);
     expect(first.body.data.alreadySubscribed).toBe(false);
-    expect(first.body.data.subscriber.email).toBe("eventhost@example.com");
+    // Public signup endpoint must not leak MongoDB document IDs or timestamps
+    expect(first.body.data.subscriber).toBeUndefined();
+
+    const stored = await mockDb
+      .collection("newsletter_subscribers")
+      .findOne({ email: "eventhost@example.com" });
+    expect(stored).toBeTruthy();
 
     const notifications = await mockDb.collection("notifications").find({}).toArray();
     expect(notifications).toHaveLength(1);
@@ -176,7 +183,11 @@ describe("Newsletter Subscription & Admin Management", () => {
       .send({ email: "wedding@example.com", source: "footer" });
     expect(resubRes.status).toBe(201);
     expect(resubRes.body.data.reactivated).toBe(true);
-    expect(resubRes.body.data.subscriber.status).toBe("active");
+    expect(resubRes.body.data.subscribed).toBe(true);
+    const reactivated = await mockDb
+      .collection("newsletter_subscribers")
+      .findOne({ email: "wedding@example.com" });
+    expect(reactivated?.status).toBe("active");
 
     // Delete via admin
     const delRes = await request(app)

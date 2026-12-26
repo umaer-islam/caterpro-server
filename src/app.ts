@@ -32,30 +32,44 @@ export function createApp() {
   const app = express();
 
   app.set("trust proxy", 1);
-  app.use(
-    helmet({
-      // Disable default `form-action 'self'` CSP on this JSON API so
-      // cross-origin payment gateway POST callbacks can redirect cleanly.
-      contentSecurityPolicy: false,
-      crossOriginResourcePolicy: { policy: "cross-origin" },
-    })
-  );
   const paymentCallbackPaths = new Set([
     "/api/payments/success",
     "/api/payments/fail",
     "/api/payments/cancel",
     "/api/payments/ipn",
   ]);
+  const apiHelmet = helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  });
+  const callbackHelmet = helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  });
   const corsMiddleware = cors(corsOptions);
   app.use((req, res, next) => {
-    // Browser-submitted POST callbacks from SSLCommerz carry Origin: https://sandbox.sslcommerz.com
-    // (or live bank/gateway domains); they are verified server-side and redirect via 303,
-    // so skip credentialed JSON-API CORS on these exact callback routes only.
-    if (req.method === "POST" && paymentCallbackPaths.has(req.path)) {
-      next();
-      return;
-    }
-    corsMiddleware(req, res, next);
+    const isPaymentCallback =
+      req.method === "POST" && paymentCallbackPaths.has(req.path);
+    const applyHelmet = isPaymentCallback ? callbackHelmet : apiHelmet;
+    applyHelmet(req, res, (err?: unknown) => {
+      if (err) {
+        next(err);
+        return;
+      }
+      // Browser-submitted POST callbacks from SSLCommerz carry Origin: https://sandbox.sslcommerz.com
+      // (or live bank/gateway domains); they are verified server-side and redirect via 303,
+      // so skip credentialed JSON-API CORS on these exact callback routes only.
+      if (isPaymentCallback) {
+        next();
+        return;
+      }
+      corsMiddleware(req, res, next);
+    });
   });
 
   if (env.NODE_ENV !== "test") {
@@ -63,7 +77,7 @@ export function createApp() {
   }
 
   app.use(express.json({ limit: "1mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+  app.use(express.urlencoded({ extended: false, limit: "1mb" }));
   app.use("/api", apiLimiter);
 
   app.get("/", (_req, res) => {

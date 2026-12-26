@@ -31,6 +31,24 @@ export const ALLOWED_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   Cancelled: [],
 };
 
+const VALID_BOOKING_STATUSES = new Set<string>([
+  "Pending",
+  "Confirmed",
+  "Preparation",
+  "In Progress",
+  "Completed",
+  "Rejected",
+  "Cancelled",
+]);
+
+const VALID_PAYMENT_STATUSES = new Set<string>([
+  "unpaid",
+  "pending",
+  "paid",
+  "failed",
+  "cancelled",
+]);
+
 export function calculateBookingTotal(pricePerPerson: number, guestCount: number): number {
   if (!Number.isFinite(pricePerPerson) || pricePerPerson <= 0) {
     throw new BadRequestError("Package price per person must be positive");
@@ -189,7 +207,7 @@ export async function listCustomerBookings(
   const { page, limit, skip } = parsePagination(query.page, query.limit, 15, 50);
 
   const filter: Record<string, unknown> = { customerId };
-  if (query.status) {
+  if (query.status && VALID_BOOKING_STATUSES.has(query.status)) {
     filter.status = query.status;
   }
 
@@ -217,7 +235,7 @@ export async function listManagerBookings(
       $in: ["Confirmed", "Preparation", "In Progress", "Completed"],
     };
   }
-  if (query.status) {
+  if (query.status && VALID_BOOKING_STATUSES.has(query.status)) {
     filter.status = query.status;
   }
 
@@ -248,8 +266,12 @@ export async function listAdminBookings(query: {
   const { page, limit, skip } = parsePagination(query.page, query.limit, 20, 100);
 
   const filter: Record<string, unknown> = {};
-  if (query.status) filter.status = query.status;
-  if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+  if (query.status && VALID_BOOKING_STATUSES.has(query.status)) {
+    filter.status = query.status;
+  }
+  if (query.paymentStatus && VALID_PAYMENT_STATUSES.has(query.paymentStatus)) {
+    filter.paymentStatus = query.paymentStatus;
+  }
   if (query.managerId && query.managerId.trim()) filter.managerId = query.managerId.trim();
   if (query.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(query.eventDate)) {
     filter.eventDate = query.eventDate;
