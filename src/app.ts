@@ -14,6 +14,10 @@ import { adminUsersRouter, usersRouter } from "./modules/auth-users/users.routes
 import { bookingsRouter } from "./modules/bookings/bookings.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import {
+  adminInquiriesRouter,
+  inquiriesRouter,
+} from "./modules/inquiries/inquiries.routes.js";
+import {
   adminManagerApplicationsRouter,
   managerApplicationsRouter,
 } from "./modules/manager-applications/managerApplications.routes.js";
@@ -127,6 +131,8 @@ export function createApp() {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/newsletter", newsletterRouter);
   app.use("/api/admin/newsletter", adminNewsletterRouter);
+  app.use("/api/inquiries", inquiriesRouter);
+  app.use("/api/admin/inquiries", adminInquiriesRouter);
   app.use("/api/analytics", analyticsRouter);
   app.use("/api/ai", aiRouter);
   app.use("/api/uploads", uploadsRouter);

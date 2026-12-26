@@ -98,3 +98,17 @@ export const newsletterLimiter = rateLimit({
     },
   },
 });
+
+export const contactInquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: "INQUIRY_RATE_LIMIT_EXCEEDED",
+      message: "Too many contact messages submitted. Please wait a few minutes and try again.",
+    },
+  },
+});

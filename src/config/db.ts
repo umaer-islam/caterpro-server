@@ -4,6 +4,7 @@ import type {
   AuditLogDoc,
   BookingDoc,
   CategoryDoc,
+  ContactInquiryDoc,
   ManagerApplicationDoc,
   NewsletterSubscriberDoc,
   NotificationDoc,
@@ -69,6 +70,7 @@ export function getCollections(db: Db = getDb()) {
     managerApplications: db.collection<ManagerApplicationDoc>("manager_applications"),
     supportTickets: db.collection<SupportTicketDoc>("support_tickets"),
     newsletterSubscribers: db.collection<NewsletterSubscriberDoc>("newsletter_subscribers"),
+    contactInquiries: db.collection<ContactInquiryDoc>("contact_inquiries"),
   };
 }
 
@@ -131,5 +133,10 @@ export async function ensureIndexes(db: Db): Promise<void> {
     cols.newsletterSubscribers.createIndex({ email: 1 }, { unique: true }),
     cols.newsletterSubscribers.createIndex({ status: 1, createdAt: -1 }),
     cols.newsletterSubscribers.createIndex({ createdAt: -1 }),
+
+    cols.contactInquiries.createIndex({ refCode: 1 }, { unique: true }),
+    cols.contactInquiries.createIndex({ status: 1, createdAt: -1 }),
+    cols.contactInquiries.createIndex({ assignedManagerId: 1, createdAt: -1 }),
+    cols.contactInquiries.createIndex({ createdAt: -1 }),
   ]);
 }
